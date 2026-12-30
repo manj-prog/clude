@@ -8,6 +8,7 @@ included at top level for easy grep/filter.
 
 import json
 import logging
+import tempfile
 from pathlib import Path
 
 from loguru import logger
@@ -72,7 +73,12 @@ def configure_logging(log_file: str, *, force: bool = False) -> None:
     logger.remove()
 
     # Truncate log file on fresh start for clean debugging
-    Path(log_file).write_text("")
+    try:
+        Path(log_file).write_text("")
+    except OSError:
+        # Read-only deploy directory (e.g. Vercel): log to the temp dir instead.
+        log_file = str(Path(tempfile.gettempdir()) / Path(log_file).name)
+        Path(log_file).write_text("")
 
     # Add file sink: JSON lines, DEBUG level, context vars at top level
     logger.add(
