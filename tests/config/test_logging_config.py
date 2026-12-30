@@ -57,3 +57,24 @@ def test_configure_logging_skips_when_already_configured(tmp_path):
     assert "Still goes to first file" in (tmp_path / "test.log").read_text(
         encoding="utf-8"
     )
+
+
+def test_configure_logging_falls_back_to_temp_dir(tmp_path, monkeypatch):
+    """A read-only log location (e.g. Vercel) falls back to the temp dir."""
+    read_only = tmp_path / "ro" / "test.log"
+    fallback = tmp_path / "tmp"
+    fallback.mkdir()
+    real_write_text = Path.write_text
+
+    def write_text(self, *args, **kwargs):
+        if self == read_only:
+            raise OSError(30, "Read-only file system")
+        return real_write_text(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "write_text", write_text)
+    monkeypatch.setattr("tempfile.gettempdir", lambda: str(fallback))
+
+    configure_logging(str(read_only), force=True)
+
+    assert (fallback / "test.log").exists()
+    assert not read_only.exists()
